@@ -16,7 +16,7 @@
 - **Interactive Journey Atlas:** A dynamic, responsive map of India using `react-simple-maps` that visualizes unique locations from user stories and journals with elegant markers and tooltips.
 - **Hierarchical Journal System:** A curated 3-level navigation experience for travel guides and narratives, exclusively managed via an Admin Dashboard.
 - **Immersive User Interface:** A premium, cinematic aesthetic built with Tailwind CSS V4 and Framer Motion for smooth page transitions, backdrop-blur effects, and micro-interactions.
-- **Story Sharing:** Users can upload their own travel notes and experiences, complete with image uploads processed directly via Cloudinary.
+- **Story Sharing:** Users can upload their own travel notes and experiences, with photos resized and converted to WebP on upload.
 - **User Profiles & Authentication:** Secure JWT-based authentication, user profiles with customizable bios, and personalized "My Stories" feeds.
 
 ## 🛠️ Technology Stack
@@ -31,15 +31,14 @@
 **Backend:**
 - Node.js & Express.js
 - MongoDB (Mongoose ORM)
-- Cloudinary & Multer (Image storage)
+- Multer & sharp (image uploads, stored on the server's disk)
 - JWT & bcryptjs (Authentication & Security)
 
 ## 🚀 Getting Started
 
 ### Prerequisites
 - [Node.js](https://nodejs.org/)
-- MongoDB Atlas Account (or local MongoDB)
-- [Cloudinary](https://cloudinary.com/) Account (for image uploads)
+- MongoDB (local, or in Docker: `docker run -d -p 127.0.0.1:27017:27017 mongo:8`)
 
 ### Installation
 
@@ -54,15 +53,15 @@
    cd server
    npm install
    ```
-   Create a `.env` file in the `server` directory and add the following variables:
+   Copy `server/.env.example` to `server/.env` and fill it in:
    ```env
    PORT=5000
-   MONGO_URI=your_mongodb_connection_string
-   JWT_SECRET=your_jwt_secret
-   CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
-   CLOUDINARY_API_KEY=your_cloudinary_api_key
-   CLOUDINARY_API_SECRET=your_cloudinary_api_secret
+   MONGODB_URI=mongodb://127.0.0.1:27017/phdmusafir
+   JWT_SECRET=a_long_random_string
+   ADMIN_EMAIL=you@example.com
+   ADMIN_PASSWORD=at_least_12_characters
    ```
+   Uploaded images are saved in `server/uploads/` and served at `/media/...`.
 
 3. **Frontend Setup:**
    ```bash
@@ -112,15 +111,11 @@ PHDMusafir/
 
 ## 🔐 Admin Access
 
-To manage the Journal system (creating and editing curated journal posts), you must use an Admin account. An initial admin account can be seeded into your database using the provided script:
+To manage the Journal system (creating and editing curated journal posts), you must use an Admin account. The first admin is created automatically when the server starts, from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `server/.env`, if no admin exists yet. There are no default credentials in the code.
 
-```bash
-cd server
-node scripts/seedAdmin.js
-```
-*Default Seeded Credentials:*
-- **Username:** `journal_admin`
-- **Password:** `JournalAdmin@2025`
+## 🚢 Deployment
+
+Production runs in Docker on a VPS: see [`deploy/DEPLOY.md`](deploy/DEPLOY.md).
 
 ## 🎨 Design Philosophy
 

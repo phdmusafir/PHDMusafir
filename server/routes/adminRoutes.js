@@ -37,7 +37,7 @@ router.put('/blogs/:id/reject', adminRejectBlog);
 // PUT    /api/admin/blogs/:id/edit     → admin edits + optionally replaces cover image + auto-accepts
 router.put('/blogs/:id/edit', uploadBlog.array('images', 1), adminEditBlog);
 
-// DELETE /api/admin/blogs/:id          → purge Cloudinary assets + soft-delete
+// DELETE /api/admin/blogs/:id          → purge images + soft-delete
 router.delete('/blogs/:id', adminDeleteBlog);
 
 // ── Comment moderation ─────────────────────────────────────

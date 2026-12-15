@@ -1,5 +1,5 @@
 const Blog = require('../models/Blog');
-const cloudinary = require('../config/cloudinary');
+const storage = require('../services/storage');
 // Standard spelling for known cities ("GOA" → "Goa") so map pins & filters match
 const { canonicalCity } = require('./storyController');
 
@@ -47,9 +47,9 @@ const createBlog = async (req, res) => {
         .json({ success: false, message: 'Only 1 cover image is allowed' });
     }
 
-    // Each file uploaded via multer-storage-cloudinary has:
-    //   file.path       → secure Cloudinary URL
-    //   file.filename   → Cloudinary public_id (used for deletion)
+    // Each file processed by middlewares/upload.js has:
+    //   file.path       → public URL (/media/blogs/…)
+    //   file.filename   → storage key (used for deletion)
     const images = req.files.map((file) => ({
       url: file.path,
       publicId: file.filename,
@@ -129,7 +129,7 @@ const editBlog = async (req, res) => {
     if (city !== undefined) blog.city = canonicalCity(city);
     if (category !== undefined) blog.category = category;
 
-    // If a new cover image was uploaded, swap it out and delete the old Cloudinary asset
+    // If a new cover image was uploaded, swap it out and delete the old image
     if (req.files && req.files.length > 0) {
       if (req.files.length > 1) {
         return res
@@ -137,10 +137,10 @@ const editBlog = async (req, res) => {
           .json({ success: false, message: 'Only 1 cover image is allowed' });
       }
 
-      // Delete old Cloudinary assets
+      // Delete the old images
       const deleteOps = blog.images
         .filter((img) => img.publicId)
-        .map((img) => cloudinary.uploader.destroy(img.publicId).catch(() => {}));
+        .map((img) => storage.remove(img.publicId).catch(() => {}));
       await Promise.all(deleteOps);
 
       blog.images = req.files.map((file) => ({
@@ -308,7 +308,7 @@ const adminEditBlog = async (req, res) => {
     if (adminNote !== undefined) blog.adminNote = adminNote;
 
     // If admin uploaded a replacement cover image via multipart, swap it out
-    // and remove the old Cloudinary asset to avoid storage leaks
+    // and remove the old image to avoid storage leaks
     if (req.files && req.files.length > 0) {
       if (req.files.length > 1) {
         return res
@@ -316,10 +316,10 @@ const adminEditBlog = async (req, res) => {
           .json({ success: false, message: 'Only 1 cover image is allowed' });
       }
 
-      // Purge old Cloudinary assets in parallel
+      // Purge the old images in parallel
       const deleteOps = blog.images
         .filter((img) => img.publicId)
-        .map((img) => cloudinary.uploader.destroy(img.publicId).catch(() => {}));
+        .map((img) => storage.remove(img.publicId).catch(() => {}));
       await Promise.all(deleteOps);
 
       blog.images = req.files.map((file) => ({
@@ -357,10 +357,10 @@ const adminDeleteBlog = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Blog not found' });
     }
 
-    // Purge all associated Cloudinary images before soft-deleting
+    // Purge all associated images before soft-deleting
     const deleteOps = blog.images
       .filter((img) => img.publicId)
-      .map((img) => cloudinary.uploader.destroy(img.publicId).catch(() => {}));
+      .map((img) => storage.remove(img.publicId).catch(() => {}));
     await Promise.all(deleteOps);
 
     blog.status = 'deleted';

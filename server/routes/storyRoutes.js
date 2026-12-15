@@ -46,7 +46,7 @@ router.post('/inline-image', protect, adminProtect, upload.single('image'), uplo
 // PATCH /api/stories/:id         → update a story (owner only, optional new image)
 router.patch('/:id', protect, upload.single('image'), updateStory);
 
-// DELETE /api/stories/:id        → delete a story (owner only, removes Cloudinary image)
+// DELETE /api/stories/:id        → delete a story (owner only, removes its image)
 router.delete('/:id', protect, deleteStory);
 
 module.exports = router;

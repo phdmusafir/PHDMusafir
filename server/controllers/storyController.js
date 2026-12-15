@@ -1,28 +1,28 @@
 const Story = require('../models/Story');
-const cloudinary = require('../config/cloudinary');
+const storage = require('../services/storage');
 
 /**
  * Inline photos are embedded in a story's description as Markdown-style
- * image lines:  ![](https://res.cloudinary.com/.../phdmusafir/stories/abc.jpg)
- * These helpers extract the Cloudinary public_ids of photos we uploaded so
- * they can be cleaned up when they are removed from a story.
+ * image lines:  ![](/media/stories/1712345678-ab12cd.webp)
+ * These helpers extract the storage keys of photos we uploaded so they can be
+ * cleaned up when they are removed from a story. Links to other sites are
+ * left alone: keyFromUrl only recognises our own /media/ URLs.
  */
-const INLINE_IMAGE_RE = /!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)/g;
+const INLINE_IMAGE_RE = /!\[[^\]]*\]\(((?:https?:\/\/|\/media\/)[^\s)]+)\)/g;
 
 const inlinePublicIds = (text = '') => {
   const ids = new Set();
   for (const match of String(text).matchAll(INLINE_IMAGE_RE)) {
-    // e.g. .../image/upload/v1712345678/phdmusafir/stories/abc123.jpg → phdmusafir/stories/abc123
-    const m = match[1].match(/\/upload\/(?:[^/]+\/)*?(?:v\d+\/)?(phdmusafir\/[^.]+)\.\w+$/);
-    if (m) ids.add(m[1]);
+    const key = storage.keyFromUrl(match[1]);
+    if (key) ids.add(key);
   }
   return ids;
 };
 
 const destroyPublicIds = async (ids) => {
   await Promise.all(
-    [...ids].map((id) => cloudinary.uploader.destroy(id).catch((err) => {
-      console.warn('Failed to delete inline Cloudinary image:', err.message);
+    [...ids].map((id) => storage.remove(id).catch((err) => {
+      console.warn('Failed to delete inline image:', err.message);
     }))
   );
 };
@@ -48,7 +48,7 @@ const uploadInlineImage = async (req, res) => {
 };
 
 /**
- * @desc    Upload a new story (with image to Cloudinary)
+ * @desc    Upload a new story (with its image)
  * @route   POST /api/stories
  * @access  Private (requires auth)
  */
@@ -180,13 +180,13 @@ const updateStory = async (req, res) => {
         : tags.split(',').map((t) => t.trim()).filter(Boolean);
     }
 
-    // If a new image was uploaded, delete the old one from Cloudinary
+    // If a new image was uploaded, delete the old one
     if (req.file) {
       if (story.imagePublicId) {
         try {
-          await cloudinary.uploader.destroy(story.imagePublicId);
+          await storage.remove(story.imagePublicId);
         } catch (cloudErr) {
-          console.warn('Failed to delete old Cloudinary image:', cloudErr.message);
+          console.warn('Failed to delete old image:', cloudErr.message);
         }
       }
       story.image = req.file.path;
@@ -218,7 +218,7 @@ const updateStory = async (req, res) => {
 };
 
 /**
- * @desc    Delete a story (only by owner) + remove image from Cloudinary
+ * @desc    Delete a story (only by owner) + remove its image
  * @route   DELETE /api/stories/:id
  * @access  Private
  */
@@ -234,14 +234,14 @@ const deleteStory = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Not authorized to delete this story' });
     }
 
-    // Delete image from Cloudinary
+    // Delete its image
     if (story.imagePublicId) {
       try {
-        await cloudinary.uploader.destroy(story.imagePublicId);
-        console.log(`Cloudinary image deleted: ${story.imagePublicId}`);
+        await storage.remove(story.imagePublicId);
+        console.log(`Image deleted: ${story.imagePublicId}`);
       } catch (cloudErr) {
-        console.warn('Failed to delete Cloudinary image:', cloudErr.message);
-        // Don't block story deletion if Cloudinary fails
+        console.warn('Failed to delete image:', cloudErr.message);
+        // Don't block story deletion if that fails
       }
     }
 

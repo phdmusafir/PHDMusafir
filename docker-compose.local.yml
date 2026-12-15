@@ -1,0 +1,11 @@
+# Try the production stack on your own machine, without Caddy or the VPS:
+#
+#   docker network create edge          (once)
+#   cp .env.example .env                (fill in MONGO_*, JWT_SECRET, ADMIN_*)
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+#
+# Then open http://localhost:8080. nginx in the web container forwards /api.
+services:
+  musafir-web:
+    ports:
+      - '127.0.0.1:8080:80'

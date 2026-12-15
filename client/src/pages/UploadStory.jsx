@@ -635,7 +635,7 @@ export default function UploadStory() {
         {isUploading && (
           <div style={{ marginTop: '2rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-              <span style={{ fontSize: '0.72rem', color: '#9A9A9A', fontWeight: 500 }}>Uploading to Cloudinary…</span>
+              <span style={{ fontSize: '0.72rem', color: '#9A9A9A', fontWeight: 500 }}>Uploading photo…</span>
               <span style={{ fontSize: '0.72rem', color: '#3B5F54', fontWeight: 700 }}>{progress}%</span>
             </div>
             <div style={{ height: 3, background: '#EDE8E2', borderRadius: 99, overflow: 'hidden' }}>

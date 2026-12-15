@@ -1,10 +1,14 @@
 // Story descriptions are stored as plain text. Inline photos are embedded as
-// Markdown-style image lines:   ![](https://res.cloudinary.com/...)
+// Markdown-style image lines:   ![](/media/stories/1712345678-ab12cd.webp)
+// (our own uploads are same-origin /media/ paths; absolute http(s) URLs are
+// accepted too)
 // Stories written before inline photos existed contain no such lines, so they
 // render exactly as before.
 
-const IMAGE_LINE_RE = /^\s*!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)\s*$/;
-const IMAGE_ANY_RE = /!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)/g;
+const IMAGE_URL = String.raw`(?:https?:\/\/|\/media\/)[^\s)]+`;
+const IMAGE_LINE_RE = new RegExp(String.raw`^\s*!\[[^\]]*\]\((${IMAGE_URL})\)\s*$`);
+const IMAGE_ANY_RE = new RegExp(String.raw`!\[[^\]]*\]\((${IMAGE_URL})\)`, 'g');
+const IMAGE_URL_RE = /^(?:https?:\/\/|\/media\/)/;
 
 /** Build the text token for an inline photo. */
 export const imageToken = (url) => `![](${url})`;
@@ -72,7 +76,7 @@ export function serializeEditor(root) {
     if (tag === 'IMG') {
       // Only photos inserted through the editor's photo tool are kept
       const url = node.getAttribute('data-inline-url');
-      if (url && /^https?:\/\//.test(url)) {
+      if (url && IMAGE_URL_RE.test(url)) {
         newline();
         out += `${imageToken(url)}\n`;
       }

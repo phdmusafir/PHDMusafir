@@ -1,0 +1,105 @@
+name: CI / Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push to the same branch cancels the previous check run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Does the code still install, parse and build? Runs on every push and PR.
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Server - install
+        working-directory: server
+        run: npm ci
+      - name: Server - syntax check
+        working-directory: server
+        run: find . -name '*.js' -not -path './node_modules/*' -print0 | xargs -0 -n1 node --check
+
+      - name: Client - install
+        working-directory: client
+        run: npm ci
+      - name: Client - build
+        working-directory: client
+        run: npm run build
+
+      - name: Docker images build
+        run: |
+          docker build -t musafir-api-check ./server
+          docker build -t musafir-web-check ./client
+
+  # Deploys to the VPS on every push to main, once the checks pass.
+  # Switched off until the server is set up: set the repository variable
+  # DEPLOY_ENABLED to "true" (Settings → Secrets and variables → Actions →
+  # Variables). Needs the secrets VPS_HOST, VPS_USER and VPS_SSH_KEY.
+  # The repo on the server is /opt/phdmusafir and its .env stays there.
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Configure SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -T 10 -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Deploy on the VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          SHA: ${{ github.sha }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$VPS_USER@$VPS_HOST" "bash -s -- $SHA" <<'REMOTE'
+          set -euo pipefail
+          SHA="$1"
+          cd /opt/phdmusafir
+
+          git fetch --prune origin main
+          git reset --hard "$SHA"
+
+          docker compose up -d --build --remove-orphans
+
+          # Wait for the API to report healthy (database connected); fail otherwise.
+          for i in $(seq 1 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' phdmusafir-musafir-api-1 2>/dev/null || echo missing)
+            echo "api health: $status ($i/30)"
+            [ "$status" = healthy ] && break
+            sleep 5
+          done
+          if [ "$status" != healthy ]; then
+            docker compose logs --tail 80 musafir-api musafir-mongo
+            exit 1
+          fi
+
+          docker compose ps
+          # Keep the 50 GB disk from filling up with old images and build cache
+          docker image prune -f
+          docker builder prune -f --filter until=168h
+          df -h / | tail -1
+          REMOTE

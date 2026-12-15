@@ -14,11 +14,11 @@ const storySchema = new mongoose.Schema(
       trim: true,
     },
     image: {
-      type: String, // Cloudinary secure URL
+      type: String, // Public URL, /media/<key>
       required: [true, 'Image is required'],
     },
     imagePublicId: {
-      type: String, // Cloudinary public_id for future deletion/updates
+      type: String, // Storage key, for deletion/updates
     },
     placeVisited: {
       type: String,

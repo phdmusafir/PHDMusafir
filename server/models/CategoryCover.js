@@ -34,11 +34,11 @@ const categoryCoverSchema = new mongoose.Schema(
       default: '',
     },
     imageUrl: {
-      type: String, // Cloudinary secure URL
+      type: String, // Public URL, /media/<key>
       required: [true, 'Image is required'],
     },
     publicId: {
-      type: String, // Cloudinary public_id (for deletion)
+      type: String, // Storage key (for deletion)
     },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,

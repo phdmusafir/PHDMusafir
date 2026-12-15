@@ -1,0 +1,84 @@
+# ==============================================================================
+#  PHDMusafir in production, on the same VPS as Skrivbok.
+# ==============================================================================
+#
+#   cp .env.example .env        then fill it in (see deploy/DEPLOY.md)
+#   docker compose up -d --build
+#   docker compose logs -f musafir-api
+#
+# There is no Caddy here. Skrivbok's Caddy already owns ports 80/443 and serves
+# phdmusafir.com too: it reaches musafir-api and musafir-web over the shared
+# external Docker network "edge". Nothing in this file publishes a port.
+#
+#   phdmusafir.com/api/*    → musafir-api  (Express)
+#   phdmusafir.com/media/*  → musafir-web  (nginx, files from ./data/uploads)
+#   everything else         → musafir-web  (nginx, the built React app)
+#
+# Service names all start with "musafir-": the "edge" network is shared with
+# Skrivbok, whose services are called api and web. Same names on one network
+# would make Caddy's "api:4000" ambiguous.
+#
+# Data, on the VPS, next to this file:
+#   ./data/mongo     the database
+#   ./data/uploads   uploaded images
+# Both are backed up by deploy/backup.sh.
+# ==============================================================================
+
+name: phdmusafir
+
+services:
+  musafir-mongo:
+    image: mongo:8
+    restart: unless-stopped
+    # Cap MongoDB's cache: by default it takes half the VPS's memory, which it
+    # would then compete for with Skrivbok. 0.25 GB is plenty for this data.
+    command: ['--wiredTigerCacheSizeGB', '0.25']
+    environment:
+      # Read only when the database is first created in ./data/mongo
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?set MONGO_USER in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?set MONGO_PASSWORD in .env}
+    # No ports: only containers on this stack's network can reach it. To look
+    # inside, use: docker compose exec musafir-mongo mongosh -u <user> -p
+    volumes:
+      - ./data/mongo:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [internal]
+
+  musafir-api:
+    build: ./server
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: '5000'
+      # Built from MONGO_USER / MONGO_PASSWORD so the two can never disagree.
+      # Use a password without URL-special characters (openssl rand -hex 24).
+      MONGODB_URI: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@musafir-mongo:27017/${MONGO_DB:-phdmusafir}?authSource=admin
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - ./data/uploads:/app/uploads
+    depends_on:
+      musafir-mongo:
+        condition: service_healthy
+    networks: [internal, edge]
+
+  musafir-web:
+    build: ./client
+    restart: unless-stopped
+    volumes:
+      - ./data/uploads:/srv/media:ro
+    depends_on:
+      - musafir-api
+    networks: [internal, edge]
+
+networks:
+  internal: {}
+  # Created once on the VPS (docker network create edge) and joined by
+  # Skrivbok's Caddy. See deploy/DEPLOY.md.
+  edge:
+    external: true

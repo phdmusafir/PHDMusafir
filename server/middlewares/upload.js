@@ -1,91 +1,101 @@
+/**
+ * Image uploads: multer reads the file into memory, sharp shrinks it and
+ * converts it to WebP, and services/storage saves it.
+ *
+ * After this middleware each uploaded file carries the same two fields the
+ * controllers used with Cloudinary, so they did not need to change shape:
+ *   file.path      → public URL, e.g. /media/stories/1712345678-ab12cd.webp
+ *   file.filename  → storage key,    stories/1712345678-ab12cd.webp
+ *
+ * Usage is unchanged too: `upload.single('image')`, `uploadBlog.array('images', 1)`.
+ * Each returns a pair of middlewares, which Express accepts wherever one is expected.
+ */
+const crypto = require('crypto');
 const multer = require('multer');
-const { CloudinaryStorage } = require('multer-storage-cloudinary');
-const cloudinary = require('../config/cloudinary');
+const sharp = require('sharp');
+const storage = require('../services/storage');
 
-// ── Stories storage (original — unchanged) ──────────────────
-const storage = new CloudinaryStorage({
-  cloudinary,
-  params: {
-    folder: 'phdmusafir/stories',
-    allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
-    transformation: [
-      {
-        width: 1200,
-        height: 800,
-        crop: 'limit',
-        quality: 'auto',
-        fetch_format: 'auto',
-      },
-    ],
-  },
-});
+// One vCPU on the VPS: process one image at a time and keep no decoded-image cache.
+sharp.concurrency(1);
+sharp.cache(false);
 
-// ── Blog storage (separate folder, same transforms) ─────────
-const blogStorage = new CloudinaryStorage({
-  cloudinary,
-  params: {
-    folder: 'phdmusafir/blogs',
-    allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
-    transformation: [
-      {
-        width: 1920,
-        height: 1080,
-        crop: 'limit',
-        quality: 'auto',
-        fetch_format: 'auto',
-      },
-    ],
-  },
-});
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB per file, before compression
+const WEBP_QUALITY = 80;
+const INVALID_IMAGE_MSG = 'Only JPG, PNG, and WebP images are allowed';
 
-// ── Category cover storage (admin-managed Journal covers) ───
-const coverStorage = new CloudinaryStorage({
-  cloudinary,
-  params: {
-    folder: 'phdmusafir/covers',
-    allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
-    transformation: [
-      {
-        width: 2400,
-        height: 1600,
-        crop: 'limit',
-        quality: 'auto',
-        fetch_format: 'auto',
-      },
-    ],
-  },
-});
-
-// Shared file filter — only allow image MIME types
+// Only allow image MIME types (the browser's claim; sharp checks the bytes below)
 const fileFilter = (req, file, cb) => {
   const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
   if (allowedMimeTypes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Only JPG, PNG, and WebP images are allowed'), false);
+    cb(new Error(INVALID_IMAGE_MSG), false);
   }
 };
 
-// Original single-image uploader (stories)
-const upload = multer({
-  storage,
-  fileFilter,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB per file
-});
+const newKey = (folder) =>
+  `${folder}/${Date.now()}-${crypto.randomBytes(6).toString('hex')}.webp`;
 
-// Blog multi-image uploader — same rules, capped at 10 files
-const uploadBlog = multer({
-  storage: blogStorage,
-  fileFilter,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB per file
-});
+/**
+ * @param folder  sub-folder under the upload directory (stories, blogs, covers)
+ * @param width   longest allowed width; larger images are scaled down to fit
+ * @param height  longest allowed height; aspect ratio is always kept
+ */
+const makeUploader = ({ folder, width, height }) => {
+  const parse = multer({
+    storage: multer.memoryStorage(),
+    fileFilter,
+    limits: { fileSize: MAX_FILE_SIZE },
+  });
 
-// Category cover uploader — single image
-const uploadCover = multer({
-  storage: coverStorage,
-  fileFilter,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB per file
-});
+  const processAndStore = async (req, res, next) => {
+    const files = req.file ? [req.file] : (Array.isArray(req.files) ? req.files : []);
+    const saved = [];
+    try {
+      for (const file of files) {
+        // e.g. an online-only OneDrive photo; server.js turns this into a helpful message
+        if (!file.buffer || file.size === 0) throw new Error('Empty file');
+
+        let output;
+        try {
+          output = await sharp(file.buffer)
+            .rotate() // apply the phone's EXIF orientation, then drop the metadata
+            .resize({ width, height, fit: 'inside', withoutEnlargement: true })
+            .webp({ quality: WEBP_QUALITY })
+            .toBuffer();
+        } catch {
+          // Not actually an image, or a corrupt one, whatever its MIME type said
+          throw new Error(INVALID_IMAGE_MSG);
+        }
+
+        const { key, url } = await storage.save(newKey(folder), output);
+        saved.push(key);
+        file.path = url;
+        file.filename = key;
+        file.size = output.length;
+        file.mimetype = 'image/webp';
+        delete file.buffer; // free the original's memory now
+      }
+      next();
+    } catch (err) {
+      // Don't leave half of a multi-file upload behind
+      await Promise.all(saved.map((key) => storage.remove(key).catch(() => {})));
+      next(err);
+    }
+  };
+
+  return {
+    single: (field) => [parse.single(field), processAndStore],
+    array: (field, maxCount) => [parse.array(field, maxCount), processAndStore],
+  };
+};
+
+// Stories (cover photo and inline photos in the text)
+const upload = makeUploader({ folder: 'stories', width: 1600, height: 1600 });
+// Journal posts
+const uploadBlog = makeUploader({ folder: 'blogs', width: 1920, height: 1920 });
+// Admin-managed category covers and site images (large hero banners)
+const uploadCover = makeUploader({ folder: 'covers', width: 2400, height: 2400 });
 
 module.exports = upload;
 module.exports.uploadBlog = uploadBlog;

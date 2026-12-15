@@ -42,8 +42,8 @@ const blogSchema = new mongoose.Schema(
     images: {
       type: [
         {
-          url: { type: String, required: true },       // Cloudinary secure URL
-          publicId: { type: String, required: true },  // Cloudinary public_id (for deletion)
+          url: { type: String, required: true },       // Public URL, /media/<key>
+          publicId: { type: String, required: true },  // Storage key (for deletion)
         },
       ],
       validate: {

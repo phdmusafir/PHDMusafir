@@ -1,36 +1,60 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const mongoose = require('mongoose');
 const connectDB = require('./config/db');
+const ensureAdmin = require('./config/ensureAdmin');
+const storage = require('./services/storage');
+
+// Refuse to start without the secrets the app cannot work without
+for (const name of ['MONGODB_URI', 'JWT_SECRET']) {
+  if (!process.env[name]) {
+    console.error(`${name} is not set. Add it to server/.env (see .env.example).`);
+    process.exit(1);
+  }
+}
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-const User = require('./models/User');
+// One reverse proxy (Caddy) sits in front in production; trust exactly that hop
+// so req.ip is the visitor's address, not the proxy's.
+app.set('trust proxy', 1);
 
-// Connect to MongoDB
+// Connect to MongoDB, then create the first admin from ADMIN_EMAIL / ADMIN_PASSWORD
 connectDB().then(async () => {
-  // Auto-seed admin user
-  const adminExists = await User.findOne({ email: 'admin@journal.com' });
-  if (!adminExists) {
-    await User.create({
-      name: 'journal_admin',
-      email: 'admin@journal.com',
-      password: 'JournalAdmin@2025',
-      role: 'admin'
-    });
-    console.log('Admin user seeded on boot');
+  try {
+    console.log(`Admin: ${await ensureAdmin()}`);
+  } catch (err) {
+    console.error('Admin setup failed:', err.message);
   }
 });
 
-// Middleware
-app.use(cors());
+// CORS: in production the site and the API share one domain, so browsers need
+// no CORS at all. CORS_ORIGINS (comma-separated) lists any other origins that
+// may call the API; left empty in development, every origin is allowed.
+const corsOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+app.use(cors(corsOrigins.length ? { origin: corsOrigins } : {}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Health check route
+// Uploaded images. In production nginx in the web container serves /media
+// straight from disk and requests never reach here; this serves them in local
+// development (through Vite's proxy) and as a fallback.
+app.use('/media', express.static(storage.UPLOAD_DIR, { maxAge: '30d', immutable: true, index: false }));
+
+// Health check route: 503 until the database is connected, so Docker and the
+// deploy job only call the API healthy when it can actually serve requests.
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'The Traveler\'s Vellum API is running' });
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    status: dbReady ? 'ok' : 'starting',
+    database: dbReady ? 'connected' : 'not connected',
+    message: 'The Traveler\'s Vellum API is running',
+  });
 });
 
 // Routes
@@ -59,8 +83,6 @@ app.use((req, res) => {
 });
 
 // Global error handler
-// Note: Cloudinary upload failures (from multer-storage-cloudinary) arrive as
-// plain objects like { message, http_code } with no stack, so log the whole thing.
 app.use((err, req, res, next) => {
   const detail = err?.message || err?.error?.message || (typeof err === 'string' ? err : 'Unknown error');
   console.error(`[${req.method} ${req.originalUrl}] error:`, err?.stack || err);
@@ -78,9 +100,9 @@ app.use((err, req, res, next) => {
     const msg = 'The selected image is empty (0 bytes). If it is stored in OneDrive or another cloud folder, open it once so it downloads, then select it again.';
     return res.status(400).json({ message: msg, error: detail });
   }
-  // Cloudinary rejected the upload (bad credentials, account limits, invalid params …)
-  if (err && typeof err === 'object' && 'http_code' in err) {
-    return res.status(502).json({ message: `Image upload failed: ${detail}`, error: detail });
+  // Saving the image failed on the server (e.g. the disk is full)
+  if (err?.code === 'ENOSPC') {
+    return res.status(507).json({ message: 'Image upload failed: the server is out of storage space', error: detail });
   }
 
   res.status(500).json({ message: 'Internal server error', error: detail });

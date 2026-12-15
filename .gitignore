@@ -6,3 +6,8 @@
 # Dependencies & build output
 node_modules/
 dist/
+
+# Uploaded images (local development) and server data
+server/uploads/
+data/
+backups/

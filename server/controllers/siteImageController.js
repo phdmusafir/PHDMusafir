@@ -1,5 +1,5 @@
 const SiteImage = require('../models/SiteImage');
-const cloudinary = require('../config/cloudinary');
+const storage = require('../services/storage');
 
 // Express already URL-decodes route params
 const normaliseKey = (key = '') => String(key).trim().toLowerCase();
@@ -37,7 +37,7 @@ const adminSetSiteImage = async (req, res) => {
     const existing = await SiteImage.findOne({ key });
     if (existing) {
       if (existing.publicId) {
-        await cloudinary.uploader.destroy(existing.publicId).catch(() => {});
+        await storage.remove(existing.publicId).catch(() => {});
       }
       existing.imageUrl = req.file.path;
       existing.publicId = req.file.filename;
@@ -56,7 +56,7 @@ const adminSetSiteImage = async (req, res) => {
   } catch (error) {
     if (error.name === 'ValidationError') {
       // Don't leave the uploaded asset orphaned
-      if (req.file?.filename) await cloudinary.uploader.destroy(req.file.filename).catch(() => {});
+      if (req.file?.filename) await storage.remove(req.file.filename).catch(() => {});
       const messages = Object.values(error.errors).map((e) => e.message);
       return res.status(400).json({ success: false, message: messages.join(', ') });
     }
@@ -78,7 +78,7 @@ const adminResetSiteImage = async (req, res) => {
       return res.status(404).json({ success: false, message: 'No custom image for this key' });
     }
     if (image.publicId) {
-      await cloudinary.uploader.destroy(image.publicId).catch(() => {});
+      await storage.remove(image.publicId).catch(() => {});
     }
     await image.deleteOne();
     res.status(200).json({ success: true, message: 'Image reset to default' });

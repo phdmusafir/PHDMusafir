@@ -1,5 +1,5 @@
 const CategoryCover = require('../models/CategoryCover');
-const cloudinary = require('../config/cloudinary');
+const storage = require('../services/storage');
 
 /**
  * @desc    Get all admin-defined category covers (global + city overrides)
@@ -32,7 +32,7 @@ const adminUpsertCategoryCover = async (req, res) => {
 
     if (!category) {
       // Clean up the just-uploaded asset so it doesn't leak
-      if (req.file?.filename) await cloudinary.uploader.destroy(req.file.filename).catch(() => {});
+      if (req.file?.filename) await storage.remove(req.file.filename).catch(() => {});
       return res.status(400).json({ success: false, message: 'Category is required' });
     }
     if (!req.file) {
@@ -45,9 +45,9 @@ const adminUpsertCategoryCover = async (req, res) => {
     const existing = await CategoryCover.findOne({ categoryKey, cityKey });
 
     if (existing) {
-      // Remove the previous Cloudinary asset before swapping in the new one
+      // Remove the previous image before swapping in the new one
       if (existing.publicId) {
-        await cloudinary.uploader.destroy(existing.publicId).catch(() => {});
+        await storage.remove(existing.publicId).catch(() => {});
       }
       existing.category = category;
       existing.city = city;
@@ -92,7 +92,7 @@ const adminDeleteCategoryCover = async (req, res) => {
     }
 
     if (cover.publicId) {
-      await cloudinary.uploader.destroy(cover.publicId).catch(() => {});
+      await storage.remove(cover.publicId).catch(() => {});
     }
     await cover.deleteOne();
 

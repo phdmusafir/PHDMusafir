@@ -8,4 +8,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  server: {
+    // Uploaded images are stored as same-origin /media/... paths; in development
+    // the Express server on :5000 serves them.
+    proxy: {
+      '/media': 'http://localhost:5000',
+    },
+  },
 })
