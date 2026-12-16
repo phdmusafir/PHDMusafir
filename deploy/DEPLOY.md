@@ -92,6 +92,9 @@ After that, changing them does nothing.
 
 ```bash
 cd /opt/phdmusafir
+# The API runs as uid 1000 ("node"): create the uploads folder for it first.
+# If Docker creates it, it belongs to root and every image upload fails (EACCES).
+install -d -o 1000 -g 1000 data/uploads
 docker compose up -d --build
 docker compose ps                    # all three running, api "healthy"
 docker compose logs musafir-api      # "MongoDB Connected", "Admin: created admin ..."

@@ -46,13 +46,40 @@ app.use(express.urlencoded({ extended: true }));
 // development (through Vite's proxy) and as a fallback.
 app.use('/media', express.static(storage.UPLOAD_DIR, { maxAge: '30d', immutable: true, index: false }));
 
-// Health check route: 503 until the database is connected, so Docker and the
-// deploy job only call the API healthy when it can actually serve requests.
-app.get('/api/health', (req, res) => {
+// In production, a server error never sends its internal details (file paths,
+// database messages) to the browser: the `error` field is dropped from every
+// 5xx response, and the real error stays in the server log. Many handlers
+// build `{ message, error: err.message }` themselves, so this is done once, here.
+if (process.env.NODE_ENV === 'production') {
+  app.use((req, res, next) => {
+    const json = res.json.bind(res);
+    res.json = (body) => {
+      if (res.statusCode >= 500 && body && typeof body === 'object' && 'error' in body) {
+        const { error, ...rest } = body; // eslint-disable-line no-unused-vars
+        return json(rest);
+      }
+      return json(body);
+    };
+    next();
+  });
+}
+
+// Say loudly at startup if images cannot be saved
+storage.checkWritable().then((problem) => {
+  if (problem) console.error(`UPLOADS NOT WRITABLE (${problem}): every image upload will fail. Fix the folder's owner.`);
+});
+
+// Health check route: 503 until the database is connected and the upload
+// folder is writable, so Docker and the deploy job only call the API healthy
+// when it can actually serve requests, uploads included.
+app.get('/api/health', async (req, res) => {
   const dbReady = mongoose.connection.readyState === 1;
-  res.status(dbReady ? 200 : 503).json({
-    status: dbReady ? 'ok' : 'starting',
+  const uploadsProblem = await storage.checkWritable();
+  const ok = dbReady && !uploadsProblem;
+  res.status(ok ? 200 : 503).json({
+    status: ok ? 'ok' : 'unhealthy',
     database: dbReady ? 'connected' : 'not connected',
+    uploads: uploadsProblem ? 'not writable' : 'writable',
     message: 'The Traveler\'s Vellum API is running',
   });
 });

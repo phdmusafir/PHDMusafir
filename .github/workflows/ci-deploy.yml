@@ -83,6 +83,12 @@ jobs:
           git fetch --prune origin main
           git reset --hard "$SHA"
 
+          # The API runs as the "node" user (uid 1000). Create the bind-mounted
+          # folders ourselves: if Docker creates them, they belong to root and
+          # every image upload fails with EACCES.
+          install -d -o 1000 -g 1000 data/uploads
+          chown -R 1000:1000 data/uploads
+
           docker compose up -d --build --remove-orphans
 
           # Wait for the API to report healthy (database connected); fail otherwise.

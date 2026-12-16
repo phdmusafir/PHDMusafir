@@ -60,4 +60,23 @@ const remove = async (key) => {
   }
 };
 
-module.exports = { UPLOAD_DIR, MEDIA_PREFIX, save, remove, urlFor, keyFromUrl, isValidKey };
+/**
+ * Can this process write to the upload folder? Checked at startup and by
+ * /api/health, so a folder with the wrong owner (e.g. one Docker created as
+ * root for a bind mount) shows up as an unhealthy deploy instead of as
+ * "Internal server error" the first time somebody uploads a photo.
+ * Returns null when writable, otherwise the reason.
+ */
+const checkWritable = async () => {
+  const probe = path.join(UPLOAD_DIR, `.write-check-${process.pid}`);
+  try {
+    await fs.mkdir(UPLOAD_DIR, { recursive: true });
+    await fs.writeFile(probe, '');
+    await fs.unlink(probe);
+    return null;
+  } catch (err) {
+    return `${err.code || 'error'} on ${UPLOAD_DIR}`;
+  }
+};
+
+module.exports = { UPLOAD_DIR, MEDIA_PREFIX, save, remove, urlFor, keyFromUrl, isValidKey, checkWritable };
