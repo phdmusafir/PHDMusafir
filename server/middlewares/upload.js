@@ -76,6 +76,18 @@ const makeUploader = ({ folder, width, height }) => {
         file.mimetype = 'image/webp';
         delete file.buffer; // free the original's memory now
       }
+
+      // The image is saved before the controller validates the rest of the
+      // form. If the request then fails (missing title, bad category, a
+      // database error …), nothing references the image: delete it, so
+      // rejected submissions don't leave orphaned files on the disk.
+      if (saved.length) {
+        res.on('finish', () => {
+          if (res.statusCode >= 400) {
+            Promise.all(saved.map((key) => storage.remove(key).catch(() => {})));
+          }
+        });
+      }
       next();
     } catch (err) {
       // Don't leave half of a multi-file upload behind
