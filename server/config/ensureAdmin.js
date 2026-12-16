@@ -8,8 +8,9 @@ const User = require('../models/User');
  *   ADMIN_NAME      optional, defaults to "journal_admin"
  *
  * Does nothing if any admin already exists, so changing these values later
- * does not create a second admin or reset the password: change those in the
- * app (or the database) instead. Credentials never live in the code.
+ * does not create a second admin or reset the password. The app has no
+ * change-password screen yet, so a password change means updating the user
+ * in the database. Credentials never live in the code.
  *
  * Returns a short description of what happened, for logging.
  */
