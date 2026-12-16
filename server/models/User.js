@@ -34,6 +34,11 @@ const userSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Story'
     }],
+    // Saved journal posts (Blog). Stories stay in `bookmarks`.
+    blogBookmarks: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Blog'
+    }],
     role: {
       type: String,
       enum: ['user', 'admin'],

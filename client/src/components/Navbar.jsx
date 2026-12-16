@@ -1,6 +1,16 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { FiUploadCloud, FiCompass, FiHome, FiLogIn, FiLogOut, FiBook, FiShield, FiPenTool, FiSearch, FiImage } from 'react-icons/fi';
-import { FaFacebookF, FaPinterestP, FaInstagram, FaYoutube, FaAmazon } from 'react-icons/fa';
+import { FiUploadCloud, FiCompass, FiHome, FiLogIn, FiLogOut, FiBook, FiShield, FiPenTool, FiSearch, FiImage, FiMenu, FiX, FiUser } from 'react-icons/fi';
+import { FaFacebookF, FaPinterestP, FaInstagram, FaYoutube, FaLinkedinIn, FaGithub } from 'react-icons/fa';
+import { SOCIAL_LINKS } from '../config/social';
+
+const SOCIAL_ICONS = [
+  ['instagram', FaInstagram, 'Instagram'],
+  ['youtube', FaYoutube, 'YouTube'],
+  ['facebook', FaFacebookF, 'Facebook'],
+  ['pinterest', FaPinterestP, 'Pinterest'],
+  ['linkedin', FaLinkedinIn, 'LinkedIn'],
+  ['github', FaGithub, 'GitHub'],
+].filter(([key]) => SOCIAL_LINKS[key]);
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useSiteImages } from '../context/SiteImagesContext';
@@ -12,6 +22,16 @@ export default function Navbar() {
   const { editMode, setEditMode } = useSiteImages();
   const isHero = pathname === '/' || pathname === '/discover';
   const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  /* Close the menu on navigation and on Escape */
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   /* Track scroll position */
   useEffect(() => {
@@ -22,7 +42,7 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', handle);
   }, [isHero]);
 
-  const frosted = scrolled || !isHero;
+  const frosted = scrolled || !isHero || menuOpen;
 
   const isAuthPage = pathname === '/login' || pathname === '/register';
   if (isAuthPage) return null;
@@ -31,7 +51,10 @@ export default function Navbar() {
     const isActive = matchPrefix ? pathname.startsWith(to) : pathname === to;
     return (
       <Link
+        key={to}
         to={to}
+        className="pm-nav-link"
+        aria-current={isActive ? 'page' : undefined}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -60,216 +83,171 @@ export default function Navbar() {
 
   const handleLogout = () => { logoutUser(); navigate('/'); };
 
+  const isAdmin = user?.role === 'admin';
+  const links = [
+    navLink('/', 'Home', FiHome),
+    navLink('/discover', 'Discover', FiCompass),
+    navLink('/journal', 'Journal', FiBook, true),
+    // Write a Post — logged-in non-admin users; the admin shares stories instead
+    isLoggedIn && !isAdmin && navLink('/write-blog', 'Write a Post', FiPenTool, true),
+    isAdmin && navLink('/upload', 'Share Story', FiUploadCloud),
+    isAdmin && navLink('/admin', 'Admin', FiShield),
+  ].filter(Boolean);
+
+  // Admin — show/hide the in-place "Change image" buttons
+  const editImagesBtn = isAdmin && (
+    <button
+      type="button"
+      onClick={() => setEditMode(!editMode)}
+      title={editMode ? 'Hide the "Change image" buttons' : 'Show "Change image" buttons on every image'}
+      aria-pressed={editMode}
+      className="pm-nav-edit"
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
+        padding: '0.4rem 0.8rem',
+        borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
+        fontFamily: 'var(--font-sans)', fontSize: '0.78rem', fontWeight: 600,
+        color: '#fff',
+        background: editMode ? 'rgba(192,122,79,0.85)' : 'rgba(255,255,255,0.10)',
+        border: `1px solid ${editMode ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.22)'}`,
+        transition: 'background 0.2s ease',
+      }}
+    >
+      <FiImage style={{ fontSize: '0.9rem' }} />
+      Edit images: {editMode ? 'On' : 'Off'}
+    </button>
+  );
+
+  const searchBtn = (
+    <Link
+      to="/search"
+      className="pm-nav-social__icon"
+      aria-label="Search stories and posts"
+      title="Search"
+    >
+      <FiSearch />
+    </Link>
+  );
+
+  const socialIcons = SOCIAL_ICONS.map(([key, Icon, label]) => (
+    <a key={key} className="pm-nav-social__icon" href={SOCIAL_LINKS[key]} target="_blank" rel="noreferrer" aria-label={label}>
+      <Icon />
+    </a>
+  ));
+
+  const avatar = (
+    <div style={{
+      width: 30, height: 30, borderRadius: '50%',
+      background: 'rgba(0,0,0,0.3)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      fontSize: '0.75rem', fontWeight: 700, color: '#fff',
+      flexShrink: 0, overflow: 'hidden',
+      border: '1px solid rgba(255,255,255,0.2)',
+    }}>
+      {user?.profilePicture ? (
+        <img src={user.profilePicture} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      ) : (
+        user?.name?.charAt(0)?.toUpperCase() || '?'
+      )}
+    </div>
+  );
+
   return (
-    <nav style={{
+    <nav className="pm-nav" style={{
       position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
       transition: 'background 0.45s ease, backdrop-filter 0.45s ease, border-color 0.45s ease',
-      background: frosted ? 'rgba(0,0,0,0.2)' : 'transparent',
+      background: menuOpen ? 'rgba(20,28,25,0.92)' : frosted ? 'rgba(0,0,0,0.2)' : 'transparent',
       backdropFilter: frosted ? 'blur(12px)' : 'blur(0px)',
       WebkitBackdropFilter: frosted ? 'blur(12px)' : 'blur(0px)',
       borderBottom: frosted ? '1px solid rgba(255,255,255,0.1)' : '1px solid transparent',
-      height: 80,
     }}>
-      <div style={{ maxWidth: 1152, margin: '0 auto', padding: '0 1.25rem', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        
-        {/* GROUP 1 & 2: Left side (Logo + Nav Links) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '2.5rem' }}>
-          
-          {/* Brand */}
-          <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', textDecoration: 'none' }}>
-            <span style={{ fontSize: '1.2rem', lineHeight: 1 }}></span>
-            <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: '1.15rem', letterSpacing: '-0.02em', color: '#fff', textShadow: '0 2px 4px rgba(0,0,0,0.3)', whiteSpace: 'nowrap' }}>
-              PHDMusafir
-            </span>
-          </Link>
+      <div className="pm-nav__bar">
 
-          {/* Nav links */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
-            {navLink('/', 'Home', FiHome)}
-            {navLink('/discover', 'Discover', FiCompass)}
-            {/* Journal — visible to everyone */}
-            {navLink('/journal', 'Journal', FiBook, true)}
-            {/* Write a Post — only logged-in non-admin users */}
-            {isLoggedIn && user?.role !== 'admin' && navLink('/write-blog', 'Write a Post', FiPenTool, true)}
-            {/* Share Story — only the admin can publish stories */}
-            {user?.role === 'admin' && navLink('/upload', 'Share Story', FiUploadCloud)}
-            {/* Admin — only the admin */}
-            {user?.role === 'admin' && navLink('/admin', 'Admin', FiShield)}
-            {/* Admin — show/hide the in-place "Change image" buttons */}
-            {user?.role === 'admin' && (
-              <button
-                type="button"
-                onClick={() => setEditMode(!editMode)}
-                title={editMode ? 'Hide the "Change image" buttons' : 'Show "Change image" buttons on every image'}
-                aria-pressed={editMode}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
-                  padding: '0.4rem 0.8rem', marginLeft: '0.3rem',
-                  borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
-                  fontFamily: 'var(--font-sans)', fontSize: '0.78rem', fontWeight: 600,
-                  color: '#fff',
-                  background: editMode ? 'rgba(192,122,79,0.85)' : 'rgba(255,255,255,0.10)',
-                  border: `1px solid ${editMode ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.22)'}`,
-                  transition: 'background 0.2s ease',
-                }}
-              >
-                <FiImage style={{ fontSize: '0.9rem' }} />
-                Edit images: {editMode ? 'On' : 'Off'}
-              </button>
-            )}
+        {/* Left: brand + links (links only on wide screens) */}
+        <div className="pm-nav__left">
+          <Link to="/" className="pm-nav__brand">PHDMusafir</Link>
+          <div className="pm-nav__links pm-nav--wide">
+            {links}
+            {editImagesBtn}
           </div>
         </div>
 
-        {/* GROUP 3: Far Right (Social + Auth) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          
-          {/* Social icons */}
-          <div className="pm-nav-social" aria-label="Social links" style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-            <a className="pm-nav-social__icon" href="https://facebook.com" target="_blank" rel="noreferrer" aria-label="Facebook">
-              <FaFacebookF />
-            </a>
-            <a className="pm-nav-social__icon" href="https://pinterest.com" target="_blank" rel="noreferrer" aria-label="Pinterest">
-              <FaPinterestP />
-            </a>
-            <a className="pm-nav-social__icon" href="https://instagram.com" target="_blank" rel="noreferrer" aria-label="Instagram">
-              <FaInstagram />
-            </a>
-            <a className="pm-nav-social__icon" href="https://youtube.com" target="_blank" rel="noreferrer" aria-label="YouTube">
-              <FaYoutube />
-            </a>
-            <a className="pm-nav-social__icon" href="https://amazon.com" target="_blank" rel="noreferrer" aria-label="Amazon affiliate">
-              <FaAmazon />
-            </a>
-            <button
-              type="button"
-              className="pm-nav-social__icon pm-nav-social__icon--button"
-              aria-label="Search"
-              title="Search (coming soon)"
-              onClick={() => {}}
-            >
-              <FiSearch />
-            </button>
+        {/* Right: search, socials, account */}
+        <div className="pm-nav__right">
+          <div className="pm-nav-social pm-nav--wide" aria-label="Social links">
+            {socialIcons}
+            {searchBtn}
           </div>
 
-          {/* Divider */}
-          <div style={{
-            width: 1,
-            height: 20,
-            background: 'rgba(255,255,255,0.25)',
-          }} />
+          <div className="pm-nav__divider pm-nav--wide" />
 
-          {/* Auth Section */}
           {isLoggedIn ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Link
                 to="/profile"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.3rem 0.8rem 0.3rem 0.4rem',
-                  borderRadius: 999,
-                  background: 'rgba(255,255,255,0.1)',
-                  border: '1px solid rgba(255,255,255,0.15)',
-                  transition: 'background 0.3s ease',
-                  textDecoration: 'none',
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.2)'}
-                onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
+                className="pm-nav__profile"
+                aria-label="Your profile"
+                title="Your profile"
               >
-                {/* Avatar */}
-                <div style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: '50%',
-                  background: 'rgba(0,0,0,0.3)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  color: '#fff',
-                  flexShrink: 0,
-                  overflow: 'hidden',
-                  border: '1px solid rgba(255,255,255,0.2)',
-                }}>
-                  {user?.profilePicture ? (
-                    <img src={user.profilePicture} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  ) : (
-                    user?.name?.charAt(0)?.toUpperCase() || '?'
-                  )}
-                </div>
-                <span style={{
-                  fontFamily: 'var(--font-sans)',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  color: '#fff',
-                  maxWidth: 90,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}>
-                  {user?.name?.split(' ')[0]}
-                </span>
+                {avatar}
+                <span className="pm-nav__name">{user?.name?.split(' ')[0]}</span>
               </Link>
 
-              {/* Logout button */}
               <button
                 onClick={handleLogout}
                 title="Sign out"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 34,
-                  height: 34,
-                  borderRadius: '50%',
-                  border: 'none',
-                  background: 'rgba(255,255,255,0.1)',
-                  color: '#fff',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  fontSize: '1rem',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'rgba(220,38,38,0.2)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
-                }}
+                aria-label="Sign out"
+                className="pm-nav__logout pm-nav--wide"
               >
                 <FiLogOut />
               </button>
             </div>
           ) : (
-            <Link
-              to="/login"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.45rem 1.1rem',
-                borderRadius: 10,
-                fontFamily: 'var(--font-sans)',
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                textDecoration: 'none',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.22s ease',
-                color: '#fff',
-                background: 'rgba(255,255,255,0.15)',
-                border: '1px solid rgba(255,255,255,0.25)',
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.25)'}
-              onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.15)'}
-            >
+            <Link to="/login" className="pm-nav__signin">
               <FiLogIn style={{ fontSize: '1rem' }} />
               Sign In
             </Link>
           )}
+
+          {/* Menu button — narrow screens only */}
+          <button
+            type="button"
+            className="pm-nav__menu-btn pm-nav--narrow"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+            aria-controls="pm-nav-menu"
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            {menuOpen ? <FiX /> : <FiMenu />}
+          </button>
         </div>
       </div>
+
+      {/* Drop-down menu — narrow screens only */}
+      {menuOpen && (
+        <div id="pm-nav-menu" className="pm-nav__menu pm-nav--narrow">
+          <div className="pm-nav__menu-links">
+            {links}
+            <Link to="/search" className="pm-nav-link" style={{ color: 'rgba(255,255,255,0.75)' }}>
+              <FiSearch /> Search
+            </Link>
+            {isLoggedIn && (
+              <Link to="/profile" className="pm-nav-link" style={{ color: 'rgba(255,255,255,0.75)' }}>
+                <FiUser /> Profile
+              </Link>
+            )}
+          </div>
+          {editImagesBtn && <div style={{ marginTop: '0.75rem' }}>{editImagesBtn}</div>}
+          {socialIcons.length > 0 && (
+            <div className="pm-nav-social" style={{ marginTop: '0.9rem' }}>{socialIcons}</div>
+          )}
+          {isLoggedIn && (
+            <button type="button" onClick={handleLogout} className="pm-nav__menu-logout">
+              <FiLogOut /> Sign out
+            </button>
+          )}
+        </div>
+      )}
     </nav>
   );
 }
-

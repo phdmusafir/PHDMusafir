@@ -1,5 +1,7 @@
 const Blog = require('../models/Blog');
 const storage = require('../services/storage');
+const User = require('../models/User');
+const { deleteCommentsForTarget } = require('./commentController');
 // Standard spelling for known cities ("GOA" → "Goa") so map pins & filters match
 const { canonicalCity } = require('./storyController');
 
@@ -174,6 +176,7 @@ const editBlog = async (req, res) => {
 const getAcceptedBlogs = async (req, res) => {
   try {
     const blogs = await Blog.find({ status: 'accepted' })
+      .select('-adminNote') // internal editorial notes stay private
       .populate('author', 'name profilePicture')
       .sort({ createdAt: -1 });
 
@@ -191,7 +194,7 @@ const getAcceptedBlogs = async (req, res) => {
  */
 const getAcceptedBlogById = async (req, res) => {
   try {
-    const blog = await Blog.findOne({ _id: req.params.id, status: 'accepted' }).populate(
+    const blog = await Blog.findOne({ _id: req.params.id, status: 'accepted' }).select('-adminNote').populate(
       'author',
       'name profilePicture'
     );
@@ -363,9 +366,15 @@ const adminDeleteBlog = async (req, res) => {
       .map((img) => storage.remove(img.publicId).catch(() => {}));
     await Promise.all(deleteOps);
 
-    blog.status = 'deleted';
-    await blog.save();
+    // The post stays in the database as "deleted" (so its author still sees
+    // it as Removed), but without its image, its comments or any bookmarks.
+    // updateOne skips the "exactly one image" rule, which a removed post can't meet.
+    await Blog.updateOne({ _id: blog._id }, { $set: { status: 'deleted', images: [] } });
+    await deleteCommentsForTarget(blog._id);
+    await User.updateMany({ blogBookmarks: blog._id }, { $pull: { blogBookmarks: blog._id } });
 
+    blog.status = 'deleted';
+    blog.images = [];
     res.status(200).json({ success: true, message: 'Blog marked as deleted', data: blog });
   } catch (error) {
     console.error('adminDeleteBlog error:', error);

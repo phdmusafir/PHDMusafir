@@ -11,12 +11,8 @@ import { uploadStory, uploadStoryInlineImage } from '../services/storyService';
 import { useAuth } from '../context/AuthContext';
 import { serializeEditor, stripStoryImages, storyWordCount } from '../utils/storyContent';
 import { EMPTY_FILE_MSG, isEmptyFile } from '../utils/fileChecks';
+import { CATEGORIES } from '../config/categories';
 
-const CATEGORIES = [
-  'Adventure', 'Architecture', 'Culture', 'Food', 'History',
-  'Nature', 'Nightlife', 'Picnic', 'Road Trip', 'Shopping',
-  'Spiritual', 'Wildlife',
-];
 
 const INITIAL_FORM = { title: '', description: '', placeVisited: '', category: '', tags: '' };
 

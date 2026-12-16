@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /admin
+Disallow: /profile
+Disallow: /upload
+Disallow: /write-blog
+Disallow: /login
+Disallow: /register
+
+Sitemap: https://phdmusafir.com/sitemap.xml

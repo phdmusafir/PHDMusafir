@@ -63,6 +63,14 @@ export const toggleBookmark = async (storyId) => {
 };
 
 /**
+ * Toggle a bookmark for a journal post (Blog) ID.
+ */
+export const toggleBlogBookmark = async (blogId) => {
+  const res = await api.post(`/users/bookmark/blog/${blogId}`);
+  return res.data;
+};
+
+/**
  * Fetch the user's populated bookmarks.
  */
 export const getBookmarks = async () => {

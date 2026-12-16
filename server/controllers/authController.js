@@ -41,6 +41,9 @@ const register = async (req, res) => {
         name: user.name,
         profilePicture: user.profilePicture,
         role: user.role,
+        createdAt: user.createdAt,
+        bookmarks: user.bookmarks || [],
+        blogBookmarks: user.blogBookmarks || [],
         token: generateToken(user._id),
       },
     });
@@ -105,6 +108,9 @@ const login = async (req, res) => {
         email: user.email,
         profilePicture: user.profilePicture,
         role: user.role,
+        createdAt: user.createdAt,
+        bookmarks: user.bookmarks || [],
+        blogBookmarks: user.blogBookmarks || [],
         token: generateToken(user._id),
       },
     });
@@ -129,6 +135,8 @@ const getMe = async (req, res) => {
       profilePicture: req.user.profilePicture,
       role: req.user.role,
       createdAt: req.user.createdAt,
+      bookmarks: req.user.bookmarks || [],
+      blogBookmarks: req.user.blogBookmarks || [],
     },
   });
 };

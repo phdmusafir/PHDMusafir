@@ -20,6 +20,8 @@ const PORT = process.env.PORT || 5000;
 // One reverse proxy (Caddy) sits in front in production; trust exactly that hop
 // so req.ip is the visitor's address, not the proxy's.
 app.set('trust proxy', 1);
+// Don't advertise the framework in every response
+app.disable('x-powered-by');
 
 // Connect to MongoDB, then create the first admin from ADMIN_EMAIL / ADMIN_PASSWORD
 connectDB().then(async () => {
@@ -31,13 +33,18 @@ connectDB().then(async () => {
 });
 
 // CORS: in production the site and the API share one domain, so browsers need
-// no CORS at all. CORS_ORIGINS (comma-separated) lists any other origins that
-// may call the API; left empty in development, every origin is allowed.
+// no CORS at all, and other websites get no CORS headers (their scripts can't
+// read API responses). CORS_ORIGINS (comma-separated) lists any other origins
+// that may call the API. In development, with it empty, every origin is allowed.
 const corsOrigins = (process.env.CORS_ORIGINS || '')
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);
-app.use(cors(corsOrigins.length ? { origin: corsOrigins } : {}));
+if (corsOrigins.length) {
+  app.use(cors({ origin: corsOrigins }));
+} else if (process.env.NODE_ENV !== 'production') {
+  app.use(cors());
+}
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -94,6 +101,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const commentRoutes = require('./routes/commentRoutes');
 const coverRoutes = require('./routes/coverRoutes');
 const siteImageRoutes = require('./routes/siteImageRoutes');
+const siteRoutes = require('./routes/siteRoutes');
 app.use('/api/auth', authRoutes);
 app.use('/api/stories', storyRoutes);
 app.use('/api/users', userRoutes);
@@ -103,6 +111,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/comments', commentRoutes);
 app.use('/api/covers', coverRoutes);
 app.use('/api/site-images', siteImageRoutes);
+app.use('/api/site', siteRoutes);
 
 // 404 handler
 app.use((req, res) => {

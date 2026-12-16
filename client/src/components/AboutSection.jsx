@@ -1,19 +1,21 @@
 import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
-import { FiCheck } from 'react-icons/fi';
+import { FiCheck, FiArrowRight } from 'react-icons/fi';
+import { Link } from 'react-router-dom';
 import { IMAGES } from '../config/images';
 import { useSiteImage } from '../context/SiteImagesContext';
 import { SiteImageEditButton } from './ImageEditButton';
 
 /* ── Feature items ──────────────────────────────────────────── */
+// Each item opens the matching stories and posts
 const FEATURES = [
-  'Know Nearby Places',
-  'Explore Natural Beauty',
-  'Go for a Picnic',
-  'Plan a Weekend',
-  'Throw a Party',
-  'Find Date Spots',
-  'Eat the Very Best',
+  { label: 'Know Nearby Places', to: '/journal' },
+  { label: 'Explore Natural Beauty', to: '/search?category=Nature' },
+  { label: 'Go for a Picnic', to: '/search?category=Picnic' },
+  { label: 'Plan a Weekend', to: '/discover' },
+  { label: 'Throw a Party', to: '/search?category=Party' },
+  { label: 'Find Date Spots', to: '/search?category=Nightlife' },
+  { label: 'Eat the Very Best', to: '/search?category=Food' },
 ];
 
 /* ── Animation variants ─────────────────────────────────────── */
@@ -28,25 +30,36 @@ const stagger = {
 };
 
 /* ── Feature pill ───────────────────────────────────────────── */
-function FeaturePill({ label }) {
+function FeaturePill({ label, to }) {
   return (
-    <motion.li variants={fadeUp} style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: '0.5rem',
-      fontFamily: 'var(--font-sans)',
-      fontSize: '0.8rem',
-      fontWeight: 600,
-      color: '#3B5F54',
-      background: 'rgba(59,95,84,0.07)',
-      border: '1px solid rgba(59,95,84,0.14)',
-      borderRadius: 999,
-      padding: '0.38rem 0.9rem',
-      letterSpacing: '0.01em',
-      whiteSpace: 'nowrap',
-    }}>
-      <FiCheck style={{ flexShrink: 0, fontSize: '0.78rem', strokeWidth: 2.5 }} />
-      {label}
+    <motion.li variants={fadeUp}>
+      <Link
+        to={to}
+        className="pm-feature-pill"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.5rem',
+          fontFamily: 'var(--font-sans)',
+          fontSize: '0.8rem',
+          fontWeight: 600,
+          color: '#3B5F54',
+          background: 'rgba(59,95,84,0.07)',
+          border: '1px solid rgba(59,95,84,0.14)',
+          borderRadius: 999,
+          padding: '0.38rem 0.9rem',
+          letterSpacing: '0.01em',
+          whiteSpace: 'nowrap',
+          textDecoration: 'none',
+          transition: 'background 0.2s ease, border-color 0.2s ease',
+        }}
+        onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(59,95,84,0.14)'; e.currentTarget.style.borderColor = 'rgba(59,95,84,0.3)'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(59,95,84,0.07)'; e.currentTarget.style.borderColor = 'rgba(59,95,84,0.14)'; }}
+      >
+        <FiCheck style={{ flexShrink: 0, fontSize: '0.78rem', strokeWidth: 2.5 }} />
+        <span style={{ flex: 1 }}>{label}</span>
+        <FiArrowRight style={{ flexShrink: 0, fontSize: '0.75rem', opacity: 0.6 }} />
+      </Link>
     </motion.li>
   );
 }
@@ -316,7 +329,7 @@ export default function AboutSection() {
             }}
           >
             {FEATURES.map((f) => (
-              <FeaturePill key={f} label={f} />
+              <FeaturePill key={f.label} label={f.label} to={f.to} />
             ))}
           </motion.ul>
         </motion.div>

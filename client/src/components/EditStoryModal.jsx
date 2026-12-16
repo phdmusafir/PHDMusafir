@@ -7,12 +7,8 @@ import { updateStory, uploadStoryInlineImage } from '../services/storyService';
 import { useAuth } from '../context/AuthContext';
 import { imageToken, stripStoryImages } from '../utils/storyContent';
 import { EMPTY_FILE_MSG, isEmptyFile } from '../utils/fileChecks';
+import { CATEGORIES } from '../config/categories';
 
-const CATEGORIES = [
-  'Adventure', 'Architecture', 'Culture', 'Food', 'History',
-  'Nature', 'Nightlife', 'Picnic', 'Road Trip', 'Shopping',
-  'Spiritual', 'Wildlife',
-];
 
 /**
  * Modal to edit an existing story.

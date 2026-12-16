@@ -1,8 +1,5 @@
-import { useState, useEffect } from 'react';
 import { FiMapPin, FiBookmark } from 'react-icons/fi';
-import toast from 'react-hot-toast';
-import { useAuth } from '../context/AuthContext';
-import { toggleBookmark } from '../services/authService';
+import useBookmark from '../hooks/useBookmark';
 import { stripStoryImages } from '../utils/storyContent';
 
 /* Category → emoji map (shared with Discover page) */
@@ -31,49 +28,7 @@ export default function StoryCard({ story, onClick }) {
   const { title, description, image, placeVisited, category, tags = [] } = story;
   const emoji = getCatEmoji(category);
   
-  const { user, isLoggedIn, updateUser } = useAuth();
-  const [isSaved, setIsSaved] = useState(false);
-
-  useEffect(() => {
-    if (user && user.bookmarks) {
-      // Allow bookmarks array to contain either string IDs or populated objects
-      const isBookmarked = user.bookmarks.some(
-        (b) => (typeof b === 'string' ? b : b._id) === story._id
-      );
-      setIsSaved(isBookmarked);
-    } else {
-      setIsSaved(false);
-    }
-  }, [user, story._id]);
-
-  const handleBookmarkClick = async (e) => {
-    e.stopPropagation();
-
-    if (!isLoggedIn) {
-      toast('Log in to save this journey.', { icon: '🔒' });
-      return;
-    }
-
-    // Optimistic UI update
-    const previousState = isSaved;
-    setIsSaved(!isSaved);
-
-    try {
-      const res = await toggleBookmark(story._id);
-      if (res.success) {
-        // Update global user bookmarks
-        updateUser(prev => ({
-          ...prev,
-          bookmarks: res.bookmarks
-        }));
-        toast.success(res.message, { id: 'bookmark-toast' });
-      }
-    } catch (error) {
-      console.error('Error toggling bookmark:', error);
-      setIsSaved(previousState); // Revert on failure
-      toast.error('Failed to update bookmark');
-    }
-  };
+  const { saved: isSaved, toggle: handleBookmarkClick } = useBookmark('story', story._id);
 
   return (
     <article

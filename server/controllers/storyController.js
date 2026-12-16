@@ -255,6 +255,10 @@ const deleteStory = async (req, res) => {
       { $pull: { bookmarks: story._id } }
     );
 
+    // ...and its comments, which would otherwise stay readable through the API
+    const { deleteCommentsForTarget } = require('./commentController');
+    await deleteCommentsForTarget(story._id);
+
     await story.deleteOne();
 
     res.status(200).json({ success: true, message: 'Story deleted successfully' });

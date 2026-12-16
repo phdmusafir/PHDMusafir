@@ -17,6 +17,9 @@ import CategoryBlogs from './pages/CategoryBlogs';
 import BlogDetail from './pages/BlogDetail';
 import WriteBlog from './pages/WriteBlog';
 import JournalSlug from './pages/JournalSlug';
+import Search from './pages/Search';
+import NotFound from './pages/NotFound';
+import api from './services/api';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SiteImagesProvider, useSiteImage } from './context/SiteImagesContext';
 import { SiteImageEditButton } from './components/ImageEditButton';
@@ -298,6 +301,12 @@ function HomePage() {
   const isAdmin = user?.role === 'admin';
   const heroImage = useSiteImage('home.hero', IMAGES.homeHero);
 
+  /* Real totals from the API (published stories + posts, places, categories) */
+  const [stats, setStats] = useState(null);
+  useEffect(() => {
+    api.get('/site/stats').then((res) => setStats(res.data.data)).catch(() => setStats(null));
+  }, []);
+
   /* Stagger orchestration */
   const container = {
     hidden: {},
@@ -311,7 +320,7 @@ function HomePage() {
   return (
     <>
       {/* ── Full-screen hero ── */}
-      <div style={{ position: 'relative', height: '100vh', minHeight: 600, overflow: 'hidden' }}>
+      <div className="pm-hero" style={{ position: 'relative', overflow: 'hidden' }}>
 
         {/* ── Ken Burns background ── */}
         <motion.div
@@ -370,19 +379,20 @@ function HomePage() {
         <div style={{
           position: 'relative',
           zIndex: 10,
-          height: '100%',
+          minHeight: 'inherit',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: 'calc(80px + 3.5rem) 1.5rem 8rem',
+          padding: 'calc(80px + 3.5rem) 1.25rem 8rem',
           textAlign: 'center',
+          boxSizing: 'border-box',
         }}>
           <motion.div
             variants={container}
             initial="hidden"
             animate="show"
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.1rem' }}
+            className="pm-hero-stack"
           >
             {/* ① Eyebrow label */}
             <motion.div variants={item}>
@@ -518,27 +528,21 @@ function HomePage() {
               </MagneticBtn>
             </motion.div>
 
-            {/* ⑤ Stats row */}
+            {/* ⑤ Stats row — real numbers; hidden until they load, and while nothing is published */}
+            {stats && stats.stories + stats.posts > 0 && (
             <motion.div
               variants={item}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '2.5rem',
-                marginTop: '1.5rem',
-                padding: '1.1rem 2.5rem',
-                borderRadius: '16px',
-                background: 'rgba(255,255,255,0.06)',
-                backdropFilter: 'blur(12px)',
-                border: '1px solid rgba(255,255,255,0.10)',
-              }}
+              initial="hidden"
+              animate="show"
+              className="pm-hero-stats"
             >
-              <StatItem value={100} suffix="+" label="Stories" delay={1000} />
-              <div style={{ width: 1, height: 32, background: 'rgba(255,255,255,0.15)' }} />
-              <StatItem value={40} suffix="+" label="Destinations" delay={1200} />
-              <div style={{ width: 1, height: 32, background: 'rgba(255,255,255,0.15)' }} />
-              <StatItem value={8} suffix="+" label="Categories" delay={1400} />
+              <StatItem value={stats.stories + stats.posts} label={stats.stories + stats.posts === 1 ? 'Story' : 'Stories'} delay={300} />
+              <div className="pm-hero-stats__rule" />
+              <StatItem value={stats.destinations} label={stats.destinations === 1 ? 'Destination' : 'Destinations'} delay={450} />
+              <div className="pm-hero-stats__rule" />
+              <StatItem value={stats.categories} label={stats.categories === 1 ? 'Category' : 'Categories'} delay={600} />
             </motion.div>
+            )}
           </motion.div>
         </div>
 
@@ -648,6 +652,9 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            <Route path="/search" element={<Search />} />
+            {/* Any other address */}
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </main>
       </BrowserRouter>

@@ -6,9 +6,9 @@ import api from '../../services/api';
 import { fetchCategoryCovers, invalidateCategoryCovers } from '../../services/coverService';
 import { Btn, SkeletonList } from './AdminUi';
 import { fieldStyle } from './adminStyles';
+import { CATEGORIES } from '../../config/categories';
 
 // Same list as the Blog model's category enum
-const CATEGORIES = ['Picnic', 'Party', 'Family', 'Nature', 'Adventure', 'Culture', 'Food', 'Heritage', 'Spiritual', 'Other'];
 
 /**
  * Admin panel for choosing the cover image of each Journal category.

@@ -1,5 +1,15 @@
 import { Link } from 'react-router-dom';
-import { FaGithub, FaLinkedinIn, FaInstagram, FaYoutube } from 'react-icons/fa';
+import { FaGithub, FaLinkedinIn, FaInstagram, FaYoutube, FaFacebookF, FaPinterestP } from 'react-icons/fa';
+import { SOCIAL_LINKS } from '../config/social';
+
+const SOCIAL_ICONS = [
+  ['instagram', FaInstagram, 'Instagram'],
+  ['youtube', FaYoutube, 'YouTube'],
+  ['facebook', FaFacebookF, 'Facebook'],
+  ['pinterest', FaPinterestP, 'Pinterest'],
+  ['linkedin', FaLinkedinIn, 'LinkedIn'],
+  ['github', FaGithub, 'GitHub'],
+].filter(([key]) => SOCIAL_LINKS[key]);
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 
@@ -259,13 +269,14 @@ export default function Footer() {
           © 2026 PHDMusafir. All rights reserved.
         </p>
 
-        {/* Social icons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <SocialIcon href="https://github.com" Icon={FaGithub} label="GitHub" />
-          <SocialIcon href="https://linkedin.com" Icon={FaLinkedinIn} label="LinkedIn" />
-          <SocialIcon href="https://instagram.com" Icon={FaInstagram} label="Instagram" />
-          <SocialIcon href="https://youtube.com" Icon={FaYoutube} label="YouTube" />
-        </div>
+        {/* Social icons — only the accounts set in config/social.js */}
+        {SOCIAL_ICONS.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            {SOCIAL_ICONS.map(([key, Icon, label]) => (
+              <SocialIcon key={key} href={SOCIAL_LINKS[key]} Icon={Icon} label={label} />
+            ))}
+          </div>
+        )}
       </div>
     </footer>
   );

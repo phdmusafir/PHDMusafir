@@ -1,4 +1,6 @@
+const mongoose = require('mongoose');
 const Comment = require('../models/Comment');
+const { findPublicTarget, findAnyPublicTarget } = require('../services/targets');
 
 /**
  * @desc    Create a new comment or reply
@@ -16,11 +18,22 @@ const createComment = async (req, res) => {
     if (!targetId || !targetModel) {
       return res.status(400).json({ success: false, message: 'targetId and targetModel are required' });
     }
+    if (targetModel !== 'Story' && targetModel !== 'Blog') {
+      return res.status(400).json({ success: false, message: 'targetModel must be either Story or Blog' });
+    }
 
-    // If this is a reply, verify the parent comment exists
+    // Only published posts can be commented on: the post must exist, and a
+    // journal post must have been accepted (not pending, rejected or deleted)
+    if (!(await findPublicTarget(targetModel, targetId))) {
+      return res.status(404).json({ success: false, message: 'Post not found' });
+    }
+
+    // If this is a reply, the parent comment must exist and be on the same post
     if (parentCommentId) {
-      const parentExists = await Comment.findById(parentCommentId);
-      if (!parentExists) {
+      const parent = mongoose.isValidObjectId(parentCommentId)
+        ? await Comment.findById(parentCommentId)
+        : null;
+      if (!parent || String(parent.targetId) !== String(targetId)) {
         return res.status(404).json({ success: false, message: 'Parent comment not found' });
       }
     }
@@ -55,6 +68,11 @@ const createComment = async (req, res) => {
 const getComments = async (req, res) => {
   try {
     const { targetId } = req.params;
+
+    // Comments are readable only while their post is public
+    if (!(await findAnyPublicTarget(targetId))) {
+      return res.status(404).json({ success: false, message: 'Post not found' });
+    }
 
     const comments = await Comment.find({ targetId })
       .populate('author', 'name profilePicture')
@@ -186,7 +204,16 @@ const adminDeleteComment = async (req, res) => {
   }
 };
 
+/**
+ * Delete every comment on a post (used when the post itself is deleted).
+ */
+const deleteCommentsForTarget = async (targetId) => {
+  const result = await Comment.deleteMany({ targetId });
+  return result.deletedCount || 0;
+};
+
 module.exports = {
+  deleteCommentsForTarget,
   createComment,
   getComments,
   deleteComment,

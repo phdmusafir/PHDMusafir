@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { FiArrowLeft, FiCalendar, FiUser, FiAlertCircle } from 'react-icons/fi';
+import { FiArrowLeft, FiCalendar, FiUser, FiAlertCircle, FiBookmark, FiShare2 } from 'react-icons/fi';
+import toast from 'react-hot-toast';
+import useBookmark from '../hooks/useBookmark';
 import React from 'react';
 import api from '../services/api';
 import DiscoverSidebar from '../components/DiscoverSidebar';
@@ -19,6 +21,41 @@ class CommentErrorBoundary extends React.Component {
     if (this.state.hasError) return null;
     return this.props.children;
   }
+}
+
+/* ── Save + share buttons for a post (on the dark hero) ── */
+function PostActions({ blog }) {
+  const { saved, toggle, busy } = useBookmark('blog', blog._id);
+  const pill = {
+    display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
+    padding: '0.4rem 0.9rem', borderRadius: 999, cursor: 'pointer',
+    fontFamily: 'var(--font-sans)', fontSize: '0.78rem', fontWeight: 600,
+    color: '#fff', border: '1px solid rgba(255,255,255,0.35)',
+    backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
+  };
+  const share = async () => {
+    const url = `${window.location.origin}/journal/${blog._id}`;
+    try {
+      if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+        await navigator.share({ title: blog.title, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        toast.success('Link copied');
+      }
+    } catch { /* share sheet closed */ }
+  };
+  return (
+    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+      <button type="button" onClick={toggle} disabled={busy} aria-pressed={saved}
+        style={{ ...pill, background: saved ? 'rgba(59,95,84,0.9)' : 'rgba(255,255,255,0.12)' }}>
+        <FiBookmark style={{ fill: saved ? '#fff' : 'none' }} />
+        {saved ? 'Saved to Profile' : 'Save to Profile'}
+      </button>
+      <button type="button" onClick={share} style={{ ...pill, background: 'rgba(255,255,255,0.12)' }}>
+        <FiShare2 /> Share
+      </button>
+    </div>
+  );
 }
 
 /* ── Helpers ─────────────────────────────────────────── */
@@ -338,6 +375,8 @@ export default function BlogDetail() {
                 <FiCalendar style={{ fontSize: '0.75rem' }} />
                 {fmtDate(blog.createdAt)}
               </span>
+
+              <PostActions blog={blog} />
             </div>
           </motion.div>
         </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  FiBookOpen, FiAlertCircle, FiRefreshCw, FiChevronRight, FiMapPin,
+  FiBookOpen, FiAlertCircle, FiRefreshCw, FiChevronRight, FiMapPin, FiSearch,
 } from 'react-icons/fi';
 import api from '../services/api';
 import { getStaticCoverForCity } from '../config/images';
@@ -343,6 +343,7 @@ export default function Journal() {
   const [blogs,   setBlogs]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState('');
+  const [cityQuery, setCityQuery] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -367,6 +368,8 @@ export default function Journal() {
     cityMap[city].push(b);
   });
   const cities = Object.keys(cityMap);
+  // "Search your City" box filters the cards below
+  const shownCities = cities.filter((c) => c.toLowerCase().includes(cityQuery.trim().toLowerCase()));
   return (
     <>
       <div style={{ minHeight: '100vh', background: 'var(--bg, #F8F5F1)', paddingTop: 80 }}>
@@ -488,6 +491,23 @@ export default function Journal() {
             }}>
               Search it and Click it to explore!
             </p>
+            <div style={{ position: 'relative', marginTop: '1.2rem', maxWidth: 400 }}>
+              <label htmlFor="pm-city-search" className="sr-only">Search your city</label>
+              <FiSearch style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#9A9A9A' }} />
+              <input
+                id="pm-city-search"
+                type="search"
+                value={cityQuery}
+                onChange={(e) => setCityQuery(e.target.value)}
+                placeholder="Type a city…"
+                style={{
+                  width: '100%', boxSizing: 'border-box',
+                  padding: '0.8rem 1rem 0.8rem 2.5rem', borderRadius: 12,
+                  border: '1px solid var(--border, #E4DFD8)', background: '#fff',
+                  fontSize: '0.95rem', fontFamily: 'var(--font-sans)', outline: 'none',
+                }}
+              />
+            </div>
           </div>
         </div>
 
@@ -545,10 +565,18 @@ export default function Journal() {
           )}
 
           {/* City grid */}
-          {!loading && !error && cities.length > 0 && (
+          {!loading && !error && cities.length > 0 && shownCities.length === 0 && (
+            <p style={{ textAlign: 'center', color: '#6B6B6B', padding: '3rem 1rem' }}>
+              No city matches “{cityQuery}”.{' '}
+              <button type="button" onClick={() => setCityQuery('')} style={{ background: 'none', border: 'none', padding: 0, color: '#3B5F54', fontWeight: 600, cursor: 'pointer' }}>
+                Show all cities
+              </button>
+            </p>
+          )}
+          {!loading && !error && shownCities.length > 0 && (
             <AnimatePresence>
               <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-3 place-items-stretch">
-                {cities.map((city, i) => (
+                {shownCities.map((city, i) => (
                   <CityCard
                     key={city}
                     city={city}

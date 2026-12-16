@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { CATEGORIES } = require('../config/categories');
 
 const storySchema = new mongoose.Schema(
   {
@@ -29,6 +30,10 @@ const storySchema = new mongoose.Schema(
       type: String,
       required: [true, 'Category is required'],
       trim: true,
+      enum: {
+        values: CATEGORIES,
+        message: `Category must be one of: ${CATEGORIES.join(', ')}`,
+      },
     },
     tags: {
       type: [String],

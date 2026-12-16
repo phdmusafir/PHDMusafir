@@ -9,14 +9,21 @@ import { PiQuotesFill } from 'react-icons/pi';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import { EMPTY_FILE_MSG, isEmptyFile } from '../utils/fileChecks';
+import { CATEGORIES } from '../config/categories';
 
 /* ── Constants ─────────────────────────────────────────── */
 const MAX_WORDS = 2000;
+// A new post's text is kept in this browser while it is written, so a reload
+// or a closed tab doesn't lose it. (The cover photo can't be kept.)
+const DRAFT_KEY = 'phdmusafir_post_draft';
+// Give up on a submission the server never answers, rather than spin forever
+const SUBMIT_TIMEOUT_MS = 90_000;
 
-const CATEGORIES = [
-  'Picnic', 'Party', 'Family', 'Nature', 'Adventure',
-  'Culture', 'Food', 'Heritage', 'Spiritual', 'Other',
-];
+const readDraft = () => {
+  try { return JSON.parse(localStorage.getItem(DRAFT_KEY)) || null; } catch { return null; }
+};
+const fmtTime = (d) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
 
 /* ── Word / reading time stats ────────────────────────── */
 function stats(text) {
@@ -56,6 +63,9 @@ export default function WriteBlog() {
   const [existingCover, setExistingCover] = useState(null);
   // Track the previous status to show the right success message
   const [previousStatus, setPreviousStatus] = useState(null);
+  // When the draft was last kept in this browser (create mode only)
+  const [draftSavedAt, setDraftSavedAt] = useState(null);
+  const draftLoaded = useRef(false);
 
   const editorRef = useRef(null);
   const fileInput = useRef(null);
@@ -101,6 +111,40 @@ export default function WriteBlog() {
       }
     })();
   }, [editId, navigate]);
+
+  /* ── Restore a draft of a new post ───────────────── */
+  useEffect(() => {
+    if (isEditMode) { draftLoaded.current = true; return; }
+    const d = readDraft();
+    if (d) {
+      setTitle(d.title || '');
+      setContent(d.content || '');
+      setCity(d.city || '');
+      setCategory(d.category || '');
+      if (editorRef.current) editorRef.current.innerText = d.content || '';
+      if (d.savedAt) setDraftSavedAt(new Date(d.savedAt));
+      if (d.title || d.content) toast('Your unsent draft was restored.', { icon: '📝', id: 'draft-restored' });
+    }
+    draftLoaded.current = true;
+  }, [isEditMode]);
+
+  /* ── Keep the draft as the user types (debounced) ─── */
+  useEffect(() => {
+    if (isEditMode || submitted || !draftLoaded.current) return;
+    const t = setTimeout(() => {
+      if (!title.trim() && !content.trim() && !city.trim() && !category) {
+        localStorage.removeItem(DRAFT_KEY);
+        setDraftSavedAt(null);
+        return;
+      }
+      const savedAt = new Date();
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, content, city, category, savedAt }));
+        setDraftSavedAt(savedAt);
+      } catch { /* storage full or blocked: keep going without a draft */ }
+    }, 600);
+    return () => clearTimeout(t);
+  }, [title, content, city, category, isEditMode, submitted]);
 
   /* ── Keep content state in sync with contenteditable ── */
   const syncContent = useCallback(() => {
@@ -161,14 +205,22 @@ export default function WriteBlog() {
         form.append('images', file);
       }
 
+      const opts = { headers: { 'Content-Type': 'multipart/form-data' }, timeout: SUBMIT_TIMEOUT_MS };
       if (isEditMode) {
-        await api.put(`/blogs/${editId}`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+        await api.put(`/blogs/${editId}`, form, opts);
       } else {
-        await api.post('/blogs', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+        await api.post('/blogs', form, opts);
+        localStorage.removeItem(DRAFT_KEY);
       }
       setSubmitted(true);
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Submission failed. Please try again.');
+      const timedOut = err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT';
+      toast.error(
+        timedOut
+          ? 'The server took too long to answer. Your text is still here: check your connection and submit again.'
+          : err?.response?.data?.message || (err?.response ? 'Submission failed. Please try again.' : 'Could not reach the server. Check your connection and try again.'),
+        { duration: 7000 }
+      );
     } finally {
       setLoading(false);
     }
@@ -711,7 +763,14 @@ export default function WriteBlog() {
           color: 'var(--text-light)',
         }}>
           <span>READING TIME <strong style={{ color: 'var(--text-muted)' }}>{mins} MIN</strong></span>
-          <span>SAVED <strong style={{ color: 'var(--text-muted)' }}>JUST NOW</strong></span>
+          {!isEditMode && (
+            <span title="Kept in this browser until you submit. The cover photo isn't kept.">
+              DRAFT{' '}
+              <strong style={{ color: 'var(--text-muted)' }}>
+                {draftSavedAt ? `SAVED ${fmtTime(draftSavedAt)}` : 'NOT SAVED YET'}
+              </strong>
+            </span>
+          )}
         </div>
       </div>
 

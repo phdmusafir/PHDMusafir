@@ -53,6 +53,11 @@ function SidebarSkeleton() {
   );
 }
 
+const emptyNote = {
+  fontFamily: 'var(--font-sans)', fontSize: '0.82rem', lineHeight: 1.6,
+  color: '#9A9A9A', fontStyle: 'italic', margin: 0, padding: '0.5rem 0',
+};
+
 /* ── Main Sidebar ──────────────────────────────────────────────
    variant="discover" (default) → Recent Stories + story/post counts, from the API
    variant="journal"            → Recent Posts + post counts, built from the
@@ -116,11 +121,14 @@ export default function DiscoverSidebar({ onCityFilter, variant = 'discover', po
         <SidebarHeading>{isJournal ? 'Recent Posts' : 'Recent Stories'}</SidebarHeading>
 
         <div style={{ display: 'flex', flexDirection: 'column' }}>
+          {recentItems.length === 0 && (
+            <p style={emptyNote}>{isJournal ? 'No posts published yet.' : 'Nothing published yet. New stories will show up here.'}</p>
+          )}
           {recentItems.map((item) => {
             const isStory = item.type === 'story';
             const href = isJournal
               ? `/journal/${item._id}`
-              : isStory ? '/discover' : `/journal/city/${item.city?.toLowerCase()}`;
+              : isStory ? `/discover?story=${item._id}` : `/journal/${item._id}`;
 
             return (
               <Link
@@ -203,6 +211,9 @@ export default function DiscoverSidebar({ onCityFilter, variant = 'discover', po
         <SidebarHeading>Cities Statistics</SidebarHeading>
 
         <div style={{ display: 'flex', flexDirection: 'column' }}>
+          {statsRows.length === 0 && (
+            <p style={emptyNote}>Cities appear here once posts are published.</p>
+          )}
           {statsRows.map((row) => (
             <div
               key={row.city}

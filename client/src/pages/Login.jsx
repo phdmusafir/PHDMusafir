@@ -14,6 +14,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showForgot, setShowForgot] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -121,7 +122,7 @@ export default function Login() {
                 type="text"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com or admin username"
+                placeholder="you@example.com or username"
                 required
                 disabled={loading}
                 style={{
@@ -170,6 +171,24 @@ export default function Login() {
                 onFocus={(e) => e.target.style.borderColor = '#3B5F54'}
                 onBlur={(e) => e.target.style.borderColor = '#E8E0D8'}
               />
+            </div>
+
+            {/* Forgot password — there is no email service yet, so resets are done by the team */}
+            <div style={{ marginTop: '-0.5rem', textAlign: 'right' }}>
+              <button
+                type="button"
+                onClick={() => setShowForgot((v) => !v)}
+                aria-expanded={showForgot}
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#3B5F54', fontSize: '0.8rem', fontWeight: 600, fontFamily: 'var(--font-sans)' }}
+              >
+                Forgot password?
+              </button>
+              {showForgot && (
+                <p style={{ marginTop: '0.5rem', textAlign: 'left', fontSize: '0.8rem', lineHeight: 1.55, color: '#6B6B6B', background: 'rgba(59,95,84,0.06)', borderRadius: 10, padding: '0.7rem 0.85rem' }}>
+                  Password resets aren&apos;t automatic yet. Contact the PHDMusafir team from the
+                  email address you signed up with, and they will reset it for you.
+                </p>
+              )}
             </div>
 
             {/* Submit */}

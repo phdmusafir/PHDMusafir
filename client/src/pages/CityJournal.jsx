@@ -11,6 +11,7 @@ import { useSiteImage } from '../context/SiteImagesContext';
 import { cityImageKey } from '../utils/siteImageKeys';
 import { SiteImageEditButton } from '../components/ImageEditButton';
 import CategoryCoverEditButton from '../components/CategoryCoverEditButton';
+import NotFound from './NotFound';
 
 /* ── Helpers ──────────────────────────────────────────── */
 const fmtSlug = (s = '') => s.toLowerCase().replace(/\s+/g, '-');
@@ -224,6 +225,11 @@ export default function CityJournal() {
     categoryMap[cat].push(b);
   });
   const categories = Object.keys(categoryMap).sort();
+
+  // A city with no published posts isn't a page of the site (e.g. a mistyped address)
+  if (!loading && !error && blogs.length === 0) {
+    return <NotFound title="City not found" message={`There are no journal posts for “${cityName}”.`} />;
+  }
 
   return (
     <>

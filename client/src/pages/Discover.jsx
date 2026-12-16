@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FiRefreshCw, FiAlertCircle, FiInbox, FiUploadCloud, FiX, FiArrowRight, FiMapPin } from 'react-icons/fi';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { getAllStories } from '../services/storyService';
 import StoryModal from '../components/StoryModal';
 import DiscoverSidebar from '../components/DiscoverSidebar';
@@ -288,7 +288,32 @@ export default function Discover() {
   const [error, setError] = useState('');
   const [selectedCity, setSelectedCity] = useState(ALL);
   const [selectedCategory, setSelectedCategory] = useState(ALL);
-  const [selectedStory, setSelectedStory] = useState(null);
+  const [selectedStory, setSelectedStoryState] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedStoryId = searchParams.get('story');
+
+  /* The open story is kept in the address (?story=<id>), so it can be shared
+     and the browser's Back button closes it */
+  const setSelectedStory = (story) => {
+    setSelectedStoryState(story);
+    const next = new URLSearchParams(searchParams);
+    if (story) next.set('story', story._id); else next.delete('story');
+    setSearchParams(next, { replace: !story });
+  };
+
+  /* Open (or close) the story named in the address once stories are loaded */
+  useEffect(() => {
+    if (loading) return;
+    if (!linkedStoryId) { setSelectedStoryState(null); return; }
+    const found = stories.find((s) => s._id === linkedStoryId);
+    if (found) setSelectedStoryState(found);
+    else {
+      setSelectedStoryState(null);
+      const next = new URLSearchParams(searchParams);
+      next.delete('story');
+      setSearchParams(next, { replace: true });
+    }
+  }, [linkedStoryId, loading, stories]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Pre-select city if navigated from world map pin */
   useEffect(() => {
@@ -344,7 +369,7 @@ export default function Discover() {
   /* After the admin replaces a story cover in place, update the list + open modal */
   const handleStoryCoverChange = (id, patch) => {
     setStories((prev) => prev.map((s) => (s._id === id ? { ...s, ...patch } : s)));
-    setSelectedStory((prev) => (prev && prev._id === id ? { ...prev, ...patch } : prev));
+    setSelectedStoryState((prev) => (prev && prev._id === id ? { ...prev, ...patch } : prev));
   };
 
   /* City selection resets category */

@@ -9,6 +9,7 @@ import CommentSection from './CommentSection';
 import { parseStoryContent, storyWordCount } from '../utils/storyContent';
 import ImageEditButton from './ImageEditButton';
 import { replaceStoryCover } from '../services/imageEditService';
+import useBookmark from '../hooks/useBookmark';
 
 /* ── Error boundary for comments ─ */
 class CommentErrorBoundary extends React.Component {
@@ -37,7 +38,7 @@ const CATEGORY_EMOJI = {
 const getEmoji = (cat) => CATEGORY_EMOJI[cat] || '📌';
 
 export default function StoryModal({ story, onClose, onCoverChange }) {
-  const [saved, setSaved] = useState(false);
+  const { saved, toggle: toggleSaved, busy: saving } = useBookmark('story', story?._id);
   const [copied, setCopied] = useState(false);
 
   const handleKeyDown = useCallback((e) => {
@@ -55,13 +56,22 @@ export default function StoryModal({ story, onClose, onCoverChange }) {
   }, [story, handleKeyDown]);
 
   /* Reset state when story changes */
-  useEffect(() => { setSaved(false); setCopied(false); }, [story]);
+  useEffect(() => { setCopied(false); }, [story]);
 
-  const handleShare = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
+  // Each story has its own address: /discover?story=<id> opens it in this popup
+  const handleShare = async () => {
+    if (!story) return;
+    const url = `${window.location.origin}/discover?story=${story._id}`;
+    try {
+      if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+        await navigator.share({ title: story.title, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2200);
+    } catch {
+      /* share sheet closed, or clipboard blocked: nothing to do */
     }
   };
 
@@ -301,7 +311,9 @@ export default function StoryModal({ story, onClose, onCoverChange }) {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
                       {/* Save to Profile */}
                       <button
-                        onClick={() => setSaved((s) => !s)}
+                        onClick={toggleSaved}
+                        disabled={saving}
+                        aria-pressed={saved}
                         style={{
                           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.6rem',
                           width: '100%',

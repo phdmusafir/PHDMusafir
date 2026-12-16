@@ -32,6 +32,7 @@ export default function Profile() {
   
   const [stories, setStories] = useState([]);
   const [savedStories, setSavedStories] = useState([]);
+  const [savedPosts, setSavedPosts] = useState([]);
   const [blogs, setBlogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingSaved, setLoadingSaved] = useState(false);
@@ -66,6 +67,7 @@ export default function Profile() {
       setLoadingSaved(true);
       const res = await getBookmarks();
       setSavedStories(res.bookmarks || []);
+      setSavedPosts(res.blogBookmarks || []);
     } catch (err) {
       console.error('Failed to fetch saved stories:', err);
     } finally {
@@ -96,7 +98,10 @@ export default function Profile() {
         )
       );
     }
-  }, [user?.bookmarks]);
+    if (user && user.blogBookmarks) {
+      setSavedPosts((prev) => prev.filter((post) => user.blogBookmarks.includes(post._id)));
+    }
+  }, [user?.bookmarks, user?.blogBookmarks]);
 
   const handleDelete = async (story) => {
     if (!confirm(`Delete "${story.title}"? This cannot be undone.`)) return;
@@ -168,9 +173,11 @@ export default function Profile() {
               <div style={{
                 display: 'flex', flexWrap: 'wrap', gap: '1rem', marginTop: '0.75rem',
               }}>
+                {joinedDate && (
                 <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.72rem', color: 'rgba(212,205,188,0.8)', fontWeight: 500 }}>
                   <FiCalendar style={{ fontSize: '0.75rem' }} /> Joined {joinedDate}
                 </span>
+                )}
                 <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.72rem', color: 'rgba(212,205,188,0.8)', fontWeight: 500 }}>
                   <FiBookOpen style={{ fontSize: '0.75rem' }} /> {stories.length} {stories.length === 1 ? 'Story' : 'Stories'}
                 </span>
@@ -353,16 +360,16 @@ export default function Profile() {
           )}
 
           {/* Empty state - Saved Journeys */}
-          {activeTab === 'saved' && !loadingSaved && savedStories.length === 0 && !error && (
+          {activeTab === 'saved' && !loadingSaved && savedStories.length === 0 && savedPosts.length === 0 && !error && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', padding: '5rem 1rem', textAlign: 'center' }}>
               <span style={{ fontSize: '3rem' }}>🔖</span>
               <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.25rem', fontWeight: 700, color: '#6B6B6B' }}>
                 No saved journeys
               </h3>
               <p style={{ fontSize: '0.88rem', color: '#9A9A9A' }}>
-                Explore the discover page and bookmark stories to save them for later!
+                Tap "Save to Profile" on any story or journal post to keep it here.
               </p>
-              <Link to="/" style={{ marginTop: '1rem', padding: '0.6rem 1.2rem', background: '#2A483E', color: '#fff', textDecoration: 'none', borderRadius: 8, fontWeight: 600, fontSize: '0.9rem' }}>
+              <Link to="/discover" style={{ marginTop: '1rem', padding: '0.6rem 1.2rem', background: '#2A483E', color: '#fff', textDecoration: 'none', borderRadius: 8, fontWeight: 600, fontSize: '0.9rem' }}>
                 Discover Stories
               </Link>
             </div>
@@ -531,6 +538,42 @@ export default function Profile() {
                 ))}
               </AnimatePresence>
             </motion.div>
+          )}
+
+          {/* Saved journal posts */}
+          {activeTab === 'saved' && !loadingSaved && savedPosts.length > 0 && (
+            <div style={{ marginTop: savedStories.length ? '2.5rem' : 0 }}>
+              <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.1rem', fontWeight: 700, color: '#2D2D2D', marginBottom: '1rem' }}>
+                Saved posts
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {savedPosts.map((post) => (
+                  <Link
+                    key={post._id}
+                    to={`/journal/${post._id}`}
+                    style={{
+                      display: 'flex', gap: '1rem', alignItems: 'stretch', overflow: 'hidden',
+                      background: '#fff', borderRadius: 14, border: '1px solid #F0EDE8',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.04)', textDecoration: 'none', color: 'inherit',
+                    }}
+                  >
+                    {post.images?.[0]?.url && (
+                      <div style={{ width: 90, flexShrink: 0, overflow: 'hidden' }}>
+                        <img src={post.images[0].url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      </div>
+                    )}
+                    <div style={{ flex: 1, padding: '1rem', minWidth: 0 }}>
+                      <p style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: '1rem', color: '#1A1A1A', margin: 0 }}>
+                        {post.title}
+                      </p>
+                      <p style={{ fontSize: '0.78rem', color: '#9A9A9A', margin: '0.3rem 0 0', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <FiMapPin /> {post.city} · {post.category}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
           )}
 
           {/* ── My Posts tab ── */}
