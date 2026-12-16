@@ -156,7 +156,9 @@ export default function Navbar() {
     <nav className="pm-nav" style={{
       position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
       transition: 'background 0.45s ease, backdrop-filter 0.45s ease, border-color 0.45s ease',
-      background: menuOpen ? 'rgba(20,28,25,0.92)' : frosted ? 'rgba(0,0,0,0.2)' : 'transparent',
+      // Over a hero photo the bar is see-through; everywhere else (light page
+      // backgrounds, or scrolled past the photo) it is solid so white text stays readable
+      background: frosted ? 'rgba(26,40,35,0.94)' : 'transparent',
       backdropFilter: frosted ? 'blur(12px)' : 'blur(0px)',
       WebkitBackdropFilter: frosted ? 'blur(12px)' : 'blur(0px)',
       borderBottom: frosted ? '1px solid rgba(255,255,255,0.1)' : '1px solid transparent',

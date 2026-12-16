@@ -49,7 +49,6 @@ function FeaturePill({ label, to }) {
           borderRadius: 999,
           padding: '0.38rem 0.9rem',
           letterSpacing: '0.01em',
-          whiteSpace: 'nowrap',
           textDecoration: 'none',
           transition: 'background 0.2s ease, border-color 0.2s ease',
         }}
@@ -324,7 +323,8 @@ export default function AboutSection() {
               padding: 0,
               margin: 0,
               display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
+              // two columns when there's room, one on narrow phones
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))',
               gap: '0.6rem',
             }}
           >
